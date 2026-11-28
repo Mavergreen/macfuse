@@ -13,7 +13,7 @@ G="git -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false -c
 
 mksub() { # NAME FILE -> prints the commit
   d="$T/gh/macfuse/$1"; mkdir -p "$d"
-  ( cd "$d" && git init -q . && printf '%s\n' "$2" > file && mkdir -p sub && printf 'x\n' > sub/x && $G add . && $G commit -q -m c ) >/dev/null
+  ( cd "$d" && git init -q . && printf '%s\n' "$2" > file && mkdir -p sub && printf 'x\n' > sub/x && $G add . && $G commit -q -m c ) >/dev/null || return 1
   git -C "$d" rev-parse HEAD
 }
 mktarball() { # NAME COMMIT [extra file]

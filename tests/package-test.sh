@@ -153,7 +153,7 @@ cp -pR "$T/stage" "$T/nosuid"; chmod 755 "$T/nosuid$MACFUSE_PREFIX/fs/Contents/R
 refused "mount_macfuse is not 4755" --stage "$T/nosuid" --updater-app "$T/upd/macfuse-updater.app" --version "$V" --out "$T/out"
 # spec: build/package.sh usage -- components/recaulk/version is the YYYYMMDD.N that the preinstall requires, so an empty or malformed pin is refused
 mkdir -p "$T/repo"
-( cd "$REPO_ROOT" && cp -pR build components UPSTREAM_VERSION INGREDIENTS.md "$T/repo/" )
+( cd "$REPO_ROOT" && cp -pR build components UPSTREAM_VERSION INGREDIENTS.md "$T/repo/" ) || exit 1
 [ ! -d "$REPO_ROOT/packaging" ] || cp -pR "$REPO_ROOT/packaging" "$T/repo/"
 for bad in '' 'latest' '20261120' '20261120.x' '2026112.1'; do
   printf '%s\n' "$bad" > "$T/repo/components/recaulk/version"

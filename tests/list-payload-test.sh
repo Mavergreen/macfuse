@@ -10,7 +10,7 @@ T="$(mktemp -d "${TMPDIR:-/tmp}/list-payload-test.XXXXXX")"
 trap 'rm -rf "$T"' EXIT
 
 mkdir -p "$T/root/a"; printf x > "$T/root/a/f"; chmod 4755 "$T/root/a/f"
-( cd "$T/root" && find . | cpio -o 2>/dev/null > "$T/good.cpio" )
+( cd "$T/root" && find . | cpio -o 2>/dev/null > "$T/good.cpio" ) || exit 1
 rc=0; sh "$ROOT/build/list-payload.sh" "$T/good.cpio" "$T/good.txt" 2>/dev/null || rc=$?
 [ "$rc" -eq 0 ] || fail "good payload: exit $rc"
 grep -q "^./a/f	104755	" "$T/good.txt" || fail "good payload: setuid file not 104755: $(cat "$T/good.txt")"

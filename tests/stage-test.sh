@@ -125,8 +125,8 @@ EOF
   s="$(cd "$out" && find . -type f -perm -4000 | sort | tr '\n' ' ')"
   [ "$s" = ".$MACFUSE_PREFIX/fs/Contents/Resources/load_macfuse .$MACFUSE_PREFIX/fs/Contents/Resources/mount_macfuse " ] ||
     fail "setuid files are '$s', not exactly the two helpers"
-  ( cd "$k" && find . -type d ) > "$T/kdirs"
-  ( cd "$k" && find . -type f ) > "$T/kfiles"
+  ( cd "$k" && find . -type d ) > "$T/kdirs" || return 1
+  ( cd "$k" && find . -type f ) > "$T/kfiles" || return 1
   while read -r d; do
     [ "$(mode "$k/$d")" = drwxr-xr-x ] || fail "kext directory $d is $(mode "$k/$d"), not 755"
   done < "$T/kdirs"

@@ -73,7 +73,7 @@ for n in Headers macFUSE Modules Resources; do
   [ "$(readlink "$FW/$n" 2> /dev/null)" = "Versions/Current/$n" ] || fail "$n is not a link to Versions/Current/$n"
 done
 [ "$(readlink "$FW/Versions/Current" 2> /dev/null)" = A ] || fail "Versions/Current is not a link to A"
-(cd "$UPFW/Versions/A/Headers" && ls) > "$T/up-h.txt"
+(cd "$UPFW/Versions/A/Headers" && ls) > "$T/up-h.txt" || exit 1
 (cd "$FW/Versions/A/Headers" && ls) > "$T/ours-h.txt" 2> /dev/null || :
 diff "$T/up-h.txt" "$T/ours-h.txt" > "$T/diff.txt" || { cat "$T/diff.txt" >&2; fail "Headers are not upstream's set"; }
 while read -r h; do

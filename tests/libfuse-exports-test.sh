@@ -100,7 +100,7 @@ for l in libfuse.dylib:libfuse.2.dylib libfuse3.dylib:libfuse3.4.dylib; do
   [ "$(readlink "$OURS/lib/${l%%:*}" 2> /dev/null)" = "${l#*:}" ] || fail "lib/${l%%:*} is not a link to ${l#*:}"
 done
 
-(cd "$UP/include" && find . -type f | LC_ALL=C sort) > "$T/up-h.txt"
+(cd "$UP/include" && find . -type f | LC_ALL=C sort) > "$T/up-h.txt" || exit 1
 (cd "$OURS/include" && find . -type f | LC_ALL=C sort) > "$T/ours-h.txt" 2> /dev/null || :
 diff "$T/up-h.txt" "$T/ours-h.txt" > "$T/diff.txt" || { cat "$T/diff.txt" >&2; fail "staged headers are not upstream's set"; }
 while read -r h; do

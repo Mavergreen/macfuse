@@ -43,7 +43,7 @@ pkg="$mnt/Extras/macFUSE $v.pkg"
 # platform: pkgbuild writes a gzip'd cpio archive; decompressed to a file, not piped, so a failed
 #           decompress fails here rather than yielding an empty payload (shipyard's artifact-facts.sh does the same).
 gzip -dc "$tmp/pkg/Core.pkg/Payload" > "$tmp/core.cpio"
-( cd "$out" && cpio -id < "$tmp/core.cpio" 2>/dev/null )
+( cd "$out" && cpio -id < "$tmp/core.cpio" 2>/dev/null ) || exit 1
 
 mkdir -p "$out/_pkg-meta"
 sh "$REPO_ROOT/build/list-payload.sh" "$tmp/core.cpio" "$out/_pkg-meta/core.bom.txt"

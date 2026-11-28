@@ -93,7 +93,7 @@ B="$K/Contents/MacOS/macfuse"
 P="$K/Contents/Info.plist"
 [ -f "$OUT/foreign.txt" ] || fail "retarget-kext.sh removed a file in OUTDIR that is not its own"
 [ ! -e "$K/Contents/Resources" ] || fail "retarget-kext.sh kept a stale file in an earlier macfuse.kext"
-(cd "$K" && find . | sort) > "$T/tree"
+(cd "$K" && find . | sort) > "$T/tree" || exit 1
 printf '%s\n' . ./Contents ./Contents/Info.plist ./Contents/MacOS ./Contents/MacOS/macfuse > "$T/tree.want"
 diff "$T/tree.want" "$T/tree" > "$T/diff" || { cat "$T/diff" >&2; fail "macfuse.kext holds other than Contents/Info.plist and Contents/MacOS/macfuse"; }
 [ -z "$(find "$OUT" -name '._*')" ] || fail "OUTDIR has ._* files"
@@ -139,7 +139,7 @@ tar -xjf "$TBZ" -C "$X" "$MEMBER"
 awk '{ print } /<key>com.apple.kpi.mach<\/key>/ { getline; print; print "\t\t<key>com.apple.kpi.private</key>"; print "\t\t<string>21.0.0</string>" }' \
   "$X/$MEMBER/Contents/Info.plist" > "$T/plist" && mv "$T/plist" "$X/$MEMBER/Contents/Info.plist"
 grep -q 'com\.apple\.kpi\.private' "$X/$MEMBER/Contents/Info.plist" || fail "the fixture plist does not name com.apple.kpi.private"
-(cd "$X" && tar -cjf "$T/private.tbz" "macfuse-$V-debug")
+(cd "$X" && tar -cjf "$T/private.tbz" "macfuse-$V-debug") || exit 1
 if sh "$REPO_ROOT/build/retarget-kext.sh" "$T/private.tbz" "$RC" "$T/out2" > "$T/run2.log" 2>&1; then
   ! grep -q 'com\.apple\.kpi\.private' "$T/out2/macfuse.kext/Contents/Info.plist" || fail "the output still names com.apple.kpi.private"
   libs "$T/out2/macfuse.kext/Contents/Info.plist" > "$T/libs2"

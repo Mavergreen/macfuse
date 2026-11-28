@@ -61,7 +61,7 @@ SRC="$W/$MEMBER"
 EXE="$(plist_string "$SRC/Contents/Info.plist" CFBundleExecutable)" || die "$MEMBER's Info.plist has no CFBundleExecutable"
 # spec: tests/retarget-kext-test.sh -- the bundle is exactly its Info.plist and executable: anything else (a signature,
 #       resources) would ship unexamined
-(cd "$SRC" && find . -type f ! -name '._*' | sort) > "$W/files"
+(cd "$SRC" && find . -type f ! -name '._*' | sort) > "$W/files" || exit 1
 printf '%s\n' ./Contents/Info.plist "./Contents/MacOS/$EXE" | sort > "$W/want"
 cmp -s "$W/files" "$W/want" || { diff "$W/want" "$W/files" >&2 || :; die "$MEMBER holds files other than Contents/Info.plist and Contents/MacOS/$EXE"; }
 
