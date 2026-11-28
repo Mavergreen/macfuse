@@ -28,6 +28,10 @@ Upstream's release notes: `build/upstream-release-notes-url.sh` links `https://g
 - drydock: components/drydock/version
 - recaulk: components/recaulk/version
 
+## Versioning
+
+- port
+
 ## Conformance deviations
 
 - macos-runner:release.yml:build: reading upstream's APFS dmg (build/extract-dmg.sh) needs hdiutil, and the strict compat guard (build/compat-guard.sh) runs only on macOS; exit: the dmg/APFS reader (shipyard QUEUE "A dmg/APFS reader that runs on 10.9 and Linux") and a Linux-hosted strict guard, after which the build runs on Linux.

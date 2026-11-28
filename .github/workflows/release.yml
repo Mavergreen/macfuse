@@ -33,7 +33,82 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # spec: INGREDIENTS.md "Versioning" -- port: <upstream>-mavericks.N, derived once, here, before any macOS job
+  ver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.ver.outputs.full }}
+      publish: ${{ steps.ver.outputs.release }}
+      mode: ${{ steps.ver.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: Mavergreen/shipyard/.github/actions/install@v1
+      - name: Version + publish decision
+        id: ver
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          LOCAL_RELEASE: ${{ inputs.local_release }}
+          RECONCILE: ${{ inputs.reconcile }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          effective_local_release="$LOCAL_RELEASE"
+          if [ "$RECONCILE" = true ]; then effective_local_release=true; fi
+          mode="$(LOCAL_RELEASE="$effective_local_release" sh "$SHIPYARD_SCRIPTS/release-mode.sh")"
+          full="$(sh "$SHIPYARD_SCRIPTS/release-version.sh" --product macfuse --mode "$mode")"
+          # spec: shipyard scripts/version.sh -- auto publishes a new upstream's first tag, local always cuts a new one
+          rel=no
+          if [ "$mode" = local ] || ! git rev-parse -q --verify "refs/tags/$full" >/dev/null; then rel=yes; fi
+          # spec: mavergreen-conventions SKILL.md "Release workflow" -- only a push to main or an explicit dispatch publishes
+          case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
+            push:refs/heads/main|workflow_dispatch:*) : ;;
+            *) rel=no ;;
+          esac
+          # spec: mavergreen-conventions SKILL.md "A release is a declared state" -- a reconcile dispatch publishes only while no
+          #       release carries this state
+          if [ "$rel" = yes ] && [ "$RECONCILE" = true ]; then
+            digest="$(sh "$SHIPYARD_SCRIPTS/release-state.sh")"
+            answer="$(sh "$SHIPYARD_SCRIPTS/release-needed.sh" --digest "$digest" --version "$full")"
+            echo "release-needed: $answer"
+            [ "$answer" = PUBLISH ] || rel=no
+          fi
+          { echo "full=$full"; echo "release=$rel"; echo "mode=$mode"; } >> "$GITHUB_OUTPUT"
+          echo "version=$full publish=$rel mode=$mode"
+
+  # spec: shipyard conventions check 40c -- the derived tag is checked against the scheme, the notes and the commit
+  version-check:
+    needs: ver
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: Mavergreen/shipyard/.github/actions/install@v1
+      - name: Check the release version
+        id: tag
+        env:
+          LOCAL_RELEASE: ${{ inputs.local_release }}
+          RECONCILE: ${{ inputs.reconcile }}
+          PUBLISHING: ${{ needs.ver.outputs.publish }}
+        run: |
+          set -eu
+          effective_local_release="$LOCAL_RELEASE"
+          if [ "$RECONCILE" = true ]; then effective_local_release=true; fi
+          mode="$(LOCAL_RELEASE="$effective_local_release" sh "$SHIPYARD_SCRIPTS/release-mode.sh")"
+          t="$(sh "$SHIPYARD_SCRIPTS/release-version.sh" --product macfuse --mode "$mode")"
+          sh "$SHIPYARD_SCRIPTS/check-release-version.sh" --product macfuse --version "$t" --sha "$GITHUB_SHA" --publishing "$PUBLISHING" --mode "$mode"
+          echo "tag=$t" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: [ver, version-check]
     runs-on: macos-26
     timeout-minutes: 120
     outputs:
@@ -58,38 +133,16 @@ jobs:
             echo "DIST=$b/dist"
           } >> "$GITHUB_ENV"
 
-      - name: Version + publish decision
+      - name: The version and publish decision ver and version-check made
         id: ver
         env:
-          GITHUB_EVENT_NAME: ${{ github.event_name }}
-          LOCAL_RELEASE: ${{ inputs.local_release }}
-          RECONCILE: ${{ inputs.reconcile }}
-          GH_TOKEN: ${{ github.token }}
+          FULL: ${{ needs.version-check.outputs.tag }}
+          RELEASE: ${{ needs.ver.outputs.publish }}
         run: |
           set -eu
-          effective_local_release="$LOCAL_RELEASE"
-          if [ "$RECONCILE" = true ]; then effective_local_release=true; fi
-          mode="$(LOCAL_RELEASE="$effective_local_release" sh "$SHIPYARD_SCRIPTS/release-mode.sh")"
-          out="$(sh build/version.sh "$mode")"
-          full="$(printf '%s\n' "$out" | sed -n 's/^FULL=//p')"
-          rel="$(printf '%s\n' "$out" | sed -n 's/^RELEASE=//p')"
-          [ -n "$full" ] || { echo "::error::version.sh gave no FULL= line: $out"; exit 1; }
-          # spec: mavergreen-conventions SKILL.md "Release workflow" -- only a push to main or an explicit dispatch publishes
-          case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
-            push:refs/heads/main|workflow_dispatch:*) : ;;
-            *) rel=no ;;
-          esac
-          # spec: mavergreen-conventions SKILL.md "A release is a declared state" -- a reconcile dispatch publishes only while no
-          #       release carries this state
-          if [ "$rel" = yes ] && [ "$RECONCILE" = true ]; then
-            digest="$(sh "$SHIPYARD_SCRIPTS/release-state.sh")"
-            answer="$(sh "$SHIPYARD_SCRIPTS/release-needed.sh" --digest "$digest" --version "$full")"
-            echo "release-needed: $answer"
-            [ "$answer" = PUBLISH ] || rel=no
-          fi
-          printf '%s\n' "$full" > VERSION
-          { echo "full=$full"; echo "release=$rel"; } >> "$GITHUB_OUTPUT"
-          echo "version=$full publish=$rel"
+          printf '%s\n' "$FULL" > VERSION
+          { echo "full=$FULL"; echo "release=$RELEASE"; } >> "$GITHUB_OUTPUT"
+          echo "version=$FULL publish=$RELEASE"
 
       - name: Record the pre-build tree
         run: sh "$SHIPYARD_SCRIPTS/assert-tree-clean.sh" --record
@@ -261,11 +314,15 @@ jobs:
     secrets: { SPARKLE_PRIVATE_KEY: "${{ secrets.SPARKLE_PRIVATE_KEY }}" }
 
   publish:
-    needs: [build, on-mavericks, scan]
+    needs: [ver, version-check, build, on-mavericks, scan]
     if: needs.build.outputs.publish == 'yes'
     permissions: { contents: write }
     uses: Mavergreen/shipyard/.github/workflows/publish-release.yml@v1
-    with: { version: "${{ needs.build.outputs.version }}", artifact: macfuse }
+    with:
+      version: "${{ needs.build.outputs.version }}"
+      product: macfuse
+      release-mode: "${{ needs.ver.outputs.mode }}"
+      artifact: macfuse
 
   retry:
     needs: [build, publish]
@@ -277,7 +334,7 @@ jobs:
   required:
     name: required (release)
     if: always()
-    needs: [build, on-mavericks, scan, publish, retry]
+    needs: [ver, version-check, build, on-mavericks, scan, publish, retry]
     runs-on: ubuntu-latest
     steps:
       - uses: Mavergreen/shipyard/.github/actions/required-gate@v1
