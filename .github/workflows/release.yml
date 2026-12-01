@@ -33,7 +33,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # spec: INGREDIENTS.md "Versioning" -- port: <upstream>-mavericks.N, derived once, here, before any macOS job
+  # spec: INGREDIENTS.md "Versioning" -- port: <upstream>-mavericks.N, derived once, here, before the build
   ver:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -109,7 +109,7 @@ jobs:
 
   build:
     needs: [ver, version-check]
-    runs-on: macos-26
+    runs-on: ubuntu-latest
     timeout-minutes: 120
     outputs:
       version: ${{ steps.ver.outputs.full }}
@@ -143,6 +143,12 @@ jobs:
           printf '%s\n' "$FULL" > VERSION
           { echo "full=$FULL"; echo "release=$RELEASE"; } >> "$GITHUB_OUTPUT"
           echo "version=$FULL publish=$RELEASE"
+
+      - name: clang22's Mach-O readers, for the steps that read the pkg
+        run: |
+          set -eu
+          CL="$(sh "$SHIPYARD_SCRIPTS/fetch_clang22.sh" components/clang22)"
+          { echo "LIPO=$CL/bin/llvm-lipo"; echo "OTOOL=$CL/bin/llvm-otool"; echo "NM=$CL/bin/llvm-nm"; echo "STRINGS=$CL/bin/llvm-strings"; } >> "$GITHUB_ENV"
 
       - name: Record the pre-build tree
         run: sh "$SHIPYARD_SCRIPTS/assert-tree-clean.sh" --record
@@ -236,12 +242,6 @@ jobs:
           set -eu
           digest="$(sh "$SHIPYARD_SCRIPTS/release-state.sh")"
           sh "$SHIPYARD_SCRIPTS/release-state-record.sh" --notes-file "$DIST/RELEASE_NOTES.md" --digest "$digest"
-
-      - name: clang22's Mach-O readers, for the steps that read the pkg
-        run: |
-          set -eu
-          CL="$(sh "$SHIPYARD_SCRIPTS/fetch_clang22.sh" components/clang22)"
-          { echo "LIPO=$CL/bin/llvm-lipo"; echo "OTOOL=$CL/bin/llvm-otool"; echo "NM=$CL/bin/llvm-nm"; } >> "$GITHUB_ENV"
 
       - name: Sign the pkg and write its feed
         if: steps.ver.outputs.release == 'yes'

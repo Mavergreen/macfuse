@@ -39,7 +39,9 @@ mkfixture; grep -v -- "-debug.tbz" "$rel/macfuse-$V.sha256" > "$T/s"; mv "$T/s" 
 [ "$rc" -ne 0 ] || fail "unlisted asset: exit 0"
 case "$out" in *macfuse-$V-debug.tbz*) ;; *) fail "unlisted asset: output does not name it: $out" ;; esac
 
-mkfixture; grep -- "macfuse-$V.dmg" "$rel/macfuse-$V.sha256" >> "$rel/macfuse-$V.sha256"; run
+# platform: GNU grep rejects reading and appending to the same file; duplicate a complete row from a separate file.
+mkfixture; grep -- "macfuse-$V.dmg" "$rel/macfuse-$V.sha256" > "$T/duplicate"
+cat "$T/duplicate" >> "$rel/macfuse-$V.sha256"; run
 [ "$rc" -ne 0 ] || fail "duplicated asset: exit 0"
 case "$out" in *macfuse-$V.dmg*) ;; *) fail "duplicated asset: output does not name it: $out" ;; esac
 
