@@ -42,7 +42,9 @@ trap 'rm -rf "$W"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 SY="$(dirname "$SHIPYARD_SCRIPTS")"
-"$SC" -S "$REPO_ROOT/updater" -B "$W/b" -DCMAKE_TOOLCHAIN_FILE="$SY/MavericksToolchain.cmake" -DMavericksShipyard_DIR="$SY" \
+# platform: the shared toolchain probes unused languages even for this OBJC-only project.
+#           Name this product's pinned compilers so Linux does not fetch a second toolchain.
+CC="$CL/bin/clang" CXX="$CL/bin/clang++" OBJCXX="$CL/bin/clang++" "$SC" -S "$REPO_ROOT/updater" -B "$W/b" -DCMAKE_TOOLCHAIN_FILE="$SY/MavericksToolchain.cmake" -DMavericksShipyard_DIR="$SY" \
   -DCMAKE_OSX_ARCHITECTURES=x86_64 -DCMAKE_OSX_DEPLOYMENT_TARGET=10.9 \
   -DCMAKE_OBJC_COMPILER="$CL/bin/clang" -DCMAKE_OBJC_COMPILER_TARGET=x86_64-apple-macos10.9 \
   -DCMAKE_OBJC_FLAGS=--no-default-config -DCMAKE_EXE_LINKER_FLAGS="-fuse-ld=lld --ld-path=$CL/bin/ld64.lld" \

@@ -1,5 +1,5 @@
 #!/bin/sh
-# platform: macOS-only -- the strict analyzer (shipyard's objc-compat.sh, the pinned Drydock's drydock-objc) runs on macOS only
+# platform: host-agnostic -- pinned Drydock and clang22 provide the strict analyzer and Mach-O readers on Linux and macOS
 #   usage: compat-guard.sh [--default] BINARY...
 #          The 10.9 compatibility gate for this port's own binaries (MFMount, libfuse.2.dylib, libfuse3.4.dylib,
 #          macFUSE.framework): shipyard's assert_binary_compatible.sh opted into MAVERGREEN_OBJC_STRICT, x86_64

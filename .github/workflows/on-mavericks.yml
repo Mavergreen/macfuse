@@ -67,6 +67,9 @@ jobs:
             sudo -n true || { echo "the guest's user cannot sudo without a password, and installer needs root"; exit 1; }
             export SHIPYARD_SCRIPTS="$PWD/.shipyard-scripts"
             chmod 755 bin/*
+            # platform: generated preinstall uses PlistBuddy; the guest library uses Darwin mount and ps.
+            sh tests/takeover-test.sh || exit $?
+            sh tests/vm-lib-test.sh || exit $?
             sudo installer -pkg deps/recaulk-*.pkg -target /
             [ -f /Library/Extensions/RecaulkKPI.kext/Contents/Info.plist ] || { echo "the Recaulk release does not ship RecaulkKPI.kext, which the kext links"; exit 1; }
             sudo installer -pkg "dist/macfuse-$MACFUSE_VERSION.pkg" -target /

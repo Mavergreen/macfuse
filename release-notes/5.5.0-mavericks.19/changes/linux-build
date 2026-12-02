@@ -1,0 +1,1 @@
+Builds and packages macFUSE on Linux, retaining the same Mavericks compatibility checks and real install, upgrade, and takeover acceptance tests.

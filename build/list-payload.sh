@@ -38,6 +38,8 @@ awk '
     name = $0
     for (i = 0; i < 8; i++) sub(/^[^ ]+ +/, "", name)
     if (substr(mode, 1, 1) == "l") sub(/ -> .*$/, "", name)
+    # platform: GNU cpio may drop the leading ./ which bsdcpio retains; publish the declared ./path form on either host.
+    if (name != "." && substr(name, 1, 2) != "./") name = "./" name
     printf "%s\t%s\t%s/%s\n", name, oct(mode), uid, gid
   }' "$list" > "$bom"
 [ -s "$bom" ] || { echo "list-payload: empty listing" >&2; exit 1; }

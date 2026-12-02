@@ -1,5 +1,5 @@
 #!/bin/sh
-# platform: macOS-only -- hdiutil attaches the APFS dmg; nothing on 10.9 or Linux reads APFS yet
+# platform: host-agnostic -- Linux uses the shared pinned APFS reader; native macOS retains readonly hdiutil extraction
 # spec: _pkg-meta/core.bom.txt is listed from the Core payload archive (path, mode, uid/gid), because stevedore 20261027.1 has no BOM reader
 # usage: extract-dmg.sh DMG OUTDIR (OUTDIR must be absent or empty)
 #        Writes the Core component's payload under OUTDIR at its install paths, plus OUTDIR/_pkg-meta/core.bom.txt.
@@ -23,20 +23,26 @@ mkdir -p "$out"
 out="$(cd "$out" && pwd)"
 
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/extract-dmg.XXXXXX")"
-mnt="$tmp/mnt"
+mnt="$tmp/image"
 attached=
 cleanup() {
+  # platform: guarded macOS-only call -- attached is set only after the Darwin hdiutil branch succeeds.
   if [ -n "$attached" ]; then hdiutil detach -quiet "$mnt" >/dev/null 2>&1 || hdiutil detach -force -quiet "$mnt" >/dev/null 2>&1 || :; fi
   rm -rf "$tmp"
 }
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+case "$(uname -s)" in
+  Linux) sh "$SHIPYARD_SCRIPTS/extract_dmg.sh" "$dmg" "$mnt" ;;
+  Darwin)
+    # platform: guarded macOS-only call -- this is the Darwin host branch.
+    hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$dmg" >/dev/null
+    attached=1 ;;
+  *) echo "extract-dmg: unsupported host" >&2; exit 1 ;;
+esac
 
-hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$dmg" >/dev/null
-attached=1
-
-pkg="$mnt/Extras/macFUSE $v.pkg"
+pkg="$tmp/image/Extras/macFUSE $v.pkg"
 [ -f "$pkg" ] || { echo "extract-dmg: $pkg not found in the image" >&2; exit 1; }
 "$stevedore" expand "$pkg" "$tmp/pkg"
 
