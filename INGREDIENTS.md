@@ -32,6 +32,10 @@ Upstream's release notes: `build/upstream-release-notes-url.sh` links `https://g
 
 - port
 
+## Trust
+
+- trust: none: filesystem; no TLS
+
 ## Conformance deviations
 
 - native-build:closed-helpers: a native 10.9 build cannot read the upstream dmg (APFS), so it lacks the closed helpers that ship only in the dmg. Exit: shipyard QUEUE "A dmg/APFS reader that runs on 10.9 and Linux".
