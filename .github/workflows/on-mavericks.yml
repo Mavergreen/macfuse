@@ -61,7 +61,7 @@ jobs:
           image-key: ${{ secrets.MAVERICKS_VM_KEY }}
           copyback: false
           debug-on-error: true
-          envs: 'MACFUSE_VERSION SHIPYARD_VERSION'
+          envs: 'MACFUSE_VERSION'
           run: |
             sw_vers
             sudo -n true || { echo "the guest's user cannot sudo without a password, and installer needs root"; exit 1; }
@@ -166,7 +166,7 @@ jobs:
           image-key: ${{ secrets.MAVERICKS_VM_KEY }}
           copyback: false
           debug-on-error: true
-          envs: 'MACFUSE_VERSION SHIPYARD_VERSION'
+          envs: 'MACFUSE_VERSION'
           run: |
             sw_vers
             sudo -n true || { echo "the guest's user cannot sudo without a password, and installer needs root"; exit 1; }
