@@ -1,0 +1,1 @@
+Rebuilt with a newer Recaulk, whose system library the adapted mount_macfuse still loads from where Recaulk installs it; macFUSE itself works as before.
