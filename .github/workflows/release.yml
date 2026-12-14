@@ -33,8 +33,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # spec: INGREDIENTS.md "Versioning" -- port: <upstream>-mavericks.N, derived once, here, before the build
-  ver:
+  # spec: INGREDIENTS.md "Versioning" -- port: <upstream>-mavericks.N, derived once, here, before the build;
+  #       shipyard conventions check 40c -- then checked against the scheme, the notes and the commit
+  version-check:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -43,6 +44,7 @@ jobs:
       version: ${{ steps.ver.outputs.full }}
       publish: ${{ steps.ver.outputs.release }}
       mode: ${{ steps.ver.outputs.mode }}
+      tag: ${{ steps.tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0, persist-credentials: false }
@@ -64,34 +66,19 @@ jobs:
           full="$(get version)"; rel="$(get publish)"; mode="$(get mode)"
           { echo "full=$full"; echo "release=$rel"; echo "mode=$mode"; } >> "$GITHUB_OUTPUT"
           echo "version=$full publish=$rel mode=$mode"
-
-  # spec: shipyard conventions check 40c -- the derived tag is checked against the scheme, the notes and the commit
-  version-check:
-    needs: ver
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    outputs:
-      tag: ${{ steps.tag.outputs.tag }}
-    steps:
-      - uses: actions/checkout@v7
-        with: { fetch-depth: 0, persist-credentials: false }
-      - uses: Mavergreen/shipyard/.github/actions/install@v1
       - name: Check the release version
         id: tag
         env:
-          # spec: shipyard release-decision.sh -- the ver job decided once; this job checks that answer, never re-derives it
-          t: ${{ needs.ver.outputs.version }}
-          mode: ${{ needs.ver.outputs.mode }}
-          PUBLISHING: ${{ needs.ver.outputs.publish }}
+          t: ${{ steps.ver.outputs.full }}
+          mode: ${{ steps.ver.outputs.mode }}
+          PUBLISHING: ${{ steps.ver.outputs.release }}
         run: |
           set -eu
           sh "$SHIPYARD_SCRIPTS/check-release-version.sh" --product macfuse --version "$t" --sha "$GITHUB_SHA" --publishing "$PUBLISHING" --mode "$mode"
           echo "tag=$t" >> "$GITHUB_OUTPUT"
 
   build:
-    needs: [ver, version-check]
+    needs: [version-check]
     runs-on: ubuntu-latest
     timeout-minutes: 120
     outputs:
@@ -116,11 +103,11 @@ jobs:
             echo "DIST=$b/dist"
           } >> "$GITHUB_ENV"
 
-      - name: The version and publish decision ver and version-check made
+      - name: The version and publish decision version-check made
         id: ver
         env:
           FULL: ${{ needs.version-check.outputs.tag }}
-          RELEASE: ${{ needs.ver.outputs.publish }}
+          RELEASE: ${{ needs.version-check.outputs.publish }}
         run: |
           set -eu
           printf '%s\n' "$FULL" > VERSION
@@ -297,14 +284,14 @@ jobs:
     secrets: { SPARKLE_PRIVATE_KEY: "${{ secrets.SPARKLE_PRIVATE_KEY }}" }
 
   publish:
-    needs: [ver, version-check, build, on-mavericks, scan]
+    needs: [version-check, build, on-mavericks, scan]
     if: needs.build.outputs.publish == 'yes'
     permissions: { contents: write }
     uses: Mavergreen/shipyard/.github/workflows/publish-release.yml@v1
     with:
       version: "${{ needs.build.outputs.version }}"
       product: macfuse
-      release-mode: "${{ needs.ver.outputs.mode }}"
+      release-mode: "${{ needs.version-check.outputs.mode }}"
       artifact: macfuse
 
   retry:
@@ -317,7 +304,7 @@ jobs:
   required:
     name: required (release)
     if: always()
-    needs: [ver, version-check, build, on-mavericks, scan, publish, retry]
+    needs: [version-check, build, on-mavericks, scan, publish, retry]
     runs-on: ubuntu-latest
     steps:
       - uses: Mavergreen/shipyard/.github/actions/required-gate@v1
