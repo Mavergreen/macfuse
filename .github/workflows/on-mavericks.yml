@@ -48,11 +48,10 @@ jobs:
         with: { name: "${{ inputs.artifact }}", path: dist }
       - uses: actions/download-artifact@v8
         with: { name: "${{ inputs.examples }}", path: bin }
-      - name: The pinned Recaulk, and shipyard's scripts for the guest
+      - name: The pinned Recaulk's closure, and shipyard's scripts for the guest
         run: |
           set -eu
-          rc="$(tr -d '[:space:]' < components/recaulk/version)"
-          sh "$SHIPYARD_SCRIPTS/fetch-release-pkg.sh" recaulk "$rc" "recaulk-$rc.pkg" deps
+          sh "$SHIPYARD_SCRIPTS/install-products.sh" --fetch-to deps "recaulk@$(tr -d '[:space:]' < components/recaulk/version)"
           cp -R "$SHIPYARD_SCRIPTS" .shipyard-scripts
       - uses: Mavergreen/mavericks-vm@v1
         env:
@@ -70,7 +69,7 @@ jobs:
             # platform: generated preinstall uses PlistBuddy; the guest library uses Darwin mount and ps.
             sh tests/takeover-test.sh || exit $?
             sh tests/vm-lib-test.sh || exit $?
-            sudo installer -pkg deps/recaulk-*.pkg -target /
+            sh deps/install.sh || exit 1
             [ -f /Library/Extensions/RecaulkKPI.kext/Contents/Info.plist ] || { echo "the Recaulk release does not ship RecaulkKPI.kext, which the kext links"; exit 1; }
             sudo installer -pkg "dist/macfuse-$MACFUSE_VERSION.pkg" -target /
             sh tests/vm/build-tests.sh probe-fs bin /
@@ -109,8 +108,7 @@ jobs:
             echo "prev=" >> "$GITHUB_OUTPUT"; exit 0
           fi
           sh "$SHIPYARD_SCRIPTS/fetch-release-pkg.sh" macfuse "$prev" "macfuse-$prev.pkg" prev
-          rc="$(tr -d '[:space:]' < components/recaulk/version)"
-          sh "$SHIPYARD_SCRIPTS/fetch-release-pkg.sh" recaulk "$rc" "recaulk-$rc.pkg" deps
+          sh "$SHIPYARD_SCRIPTS/install-products.sh" --fetch-to deps "recaulk@$(tr -d '[:space:]' < components/recaulk/version)"
           cp -R "$SHIPYARD_SCRIPTS" .shipyard-scripts
           echo "prev=$prev" >> "$GITHUB_OUTPUT"
       - if: steps.prev.outputs.prev != ''
@@ -127,7 +125,7 @@ jobs:
             sw_vers
             sudo -n true || { echo "the guest's user cannot sudo without a password, and installer needs root"; exit 1; }
             chmod 755 bin/*
-            sudo installer -pkg deps/recaulk-*.pkg -target /
+            sh deps/install.sh || exit 1
             [ -f /Library/Extensions/RecaulkKPI.kext/Contents/Info.plist ] || { echo "the Recaulk release does not ship RecaulkKPI.kext, which the kext links"; exit 1; }
             status=0; sh tests/vm/upgrade-scenario.sh "prev/macfuse-$MACFUSE_PREV.pkg" "dist/macfuse-$MACFUSE_VERSION.pkg" "$MACFUSE_VERSION" bin || status=$?
             [ "$status" -eq 0 ] || { echo "tests/vm/upgrade-scenario.sh exited $status (77 is a skip, a failure here)"; exit 1; }
