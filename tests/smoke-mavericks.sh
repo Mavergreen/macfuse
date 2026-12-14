@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: macOS-only -- loads the kext and mounts FUSE volumes on a real Mac OS X 10.9 box (the acceptance job's guest)
-# spec: .github/workflows/on-mavericks.yml scenario-a -- the installed
+# spec: .github/workflows/on-mavericks.yml on-mavericks-scenario-a -- the installed
 #       product on 10.9: the manifest is the run's version; /Library/Filesystems/macfuse.fs resolves into the tree; nothing is
 #       preloaded, and the first mount's load_macfuse alone loads the kext and its Recaulk back-fill, whose vnode_notify
 #       forwards once the mount is used; libfuse 3 and 2 hello, passthrough3 with tests/vm/ops.sh, the default-op test, the

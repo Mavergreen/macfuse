@@ -33,7 +33,7 @@ permissions:
   contents: read
 
 jobs:
-  scenario-a:
+  on-mavericks-scenario-a:
     name: A, a fresh install on Mac OS X 10.9 (mavericks-vm)
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -79,7 +79,7 @@ jobs:
             status=0; MACFUSE_ALERT_PATH=1 sh tests/vm/alert-path.sh bin || status=$?
             [ "$status" -eq 0 ] || { echo "tests/vm/alert-path.sh exited $status (77 is a skip, a failure here)"; exit 1; }
 
-  scenario-b:
+  on-mavericks-scenario-b:
     name: B, an upgrade from the previous release on Mac OS X 10.9 (mavericks-vm)
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -130,7 +130,7 @@ jobs:
             status=0; sh tests/vm/upgrade-scenario.sh "prev/macfuse-$MACFUSE_PREV.pkg" "dist/macfuse-$MACFUSE_VERSION.pkg" "$MACFUSE_VERSION" bin || status=$?
             [ "$status" -eq 0 ] || { echo "tests/vm/upgrade-scenario.sh exited $status (77 is a skip, a failure here)"; exit 1; }
 
-  scenario-c:
+  on-mavericks-scenario-c:
     name: C, taking over upstream macFUSE 4.0.5 and its sshfs on Mac OS X 10.9 (mavericks-vm)
     runs-on: ubuntu-latest
     timeout-minutes: 90

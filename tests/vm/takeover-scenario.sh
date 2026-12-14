@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: macOS-only -- installs pkgs and mounts sshfs on a Mac OS X 10.9 guest (the acceptance job's Scenario C)
-# spec: .github/workflows/on-mavericks.yml scenario-c and DETAILS.md "Coming from macFUSE 4" -- on a guest where upstream
+# spec: .github/workflows/on-mavericks.yml on-mavericks-scenario-c and DETAILS.md "Coming from macFUSE 4" -- on a guest where upstream
 #       macFUSE 4.0.5 (core and preferencepane receipts) and an sshfs are installed: install Recaulk, then the run's pkg;
 #       4.0.5's two receipts are gone and nothing they listed is left except our links; the sshfs binary is byte-identical
 #       and its receipt remains; an io.macfuse.installer.components.sshfs receipt -- upstream's own sshfs component, which no
