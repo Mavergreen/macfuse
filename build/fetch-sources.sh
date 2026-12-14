@@ -27,6 +27,7 @@ printf '%s\n' "$MACFUSE_SOURCES" | while read -r key dir repo _gitlink; do
   sh "$SHIPYARD_SCRIPTS/fetch_pinned_source.sh" "https://github.com/$repo" "$digest" "$sum" "$stage/$dir" \
     || { echo "fetch-sources: ${key} ($repo at $digest, sha256 $sum) failed" >&2; exit 1; }
 done
+[ $? -eq 0 ] || exit 1
 
 for d in library2 library3 mount framework; do
   rm -rf "${out:?}/$d"

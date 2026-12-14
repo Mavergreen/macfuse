@@ -51,6 +51,7 @@ printf '%s\n' "$MACFUSE_SOURCES" | while read -r key dir repo gitlink; do
   printf '%s_DIGEST=%s\n%s_SHA256=%s\n' "$key" "$commit" "$key" "$sha" >> "$T/pins"
   rm -rf "$T/$key.tgz" "$T/$key.x" "$g"
 done
+[ $? -eq 0 ] || exit 1
 
 [ "$(wc -l < "$T/pins" | tr -d ' ')" -eq 8 ] || fail "did not pin all four sources"
 mkdir -p "$(dirname "$MACFUSE_PINS")"
