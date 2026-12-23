@@ -3,7 +3,8 @@
 # spec: .github/workflows/on-mavericks.yml on-mavericks-scenario-a -- the installed
 #       product on 10.9: the manifest is the run's version; /Library/Filesystems/macfuse.fs resolves into the tree; nothing is
 #       preloaded, and the first mount's load_macfuse alone loads the kext and its Recaulk back-fill, whose vnode_notify
-#       forwards once the mount is used; libfuse 3 and 2 hello, passthrough3 with tests/vm/ops.sh, the default-op test, the
+#       forwards once the mount is used; libfuse 3 and 2 hello, passthrough3 with tests/vm/ops.sh, the default-op and
+#       root-parent tests, the
 #       Gate 0b probes (tests/vm/gate0b.sh), a macFUSE.framework file system, a binary built against upstream 4.0.5, an
 #       unknown option given to libfuse and to mount_macfuse itself, mount_macfuse's failure and exit-notification path once,
 #       a kill -9'd daemon's volume cleared by umount, a mount root makes with allow_other and hands to an unprivileged
@@ -120,6 +121,8 @@ echo a > "$S/x"; echo b > "$S/y"
 must 60 "tests/vm/default-op.py" python "$REPO_ROOT/tests/vm/default-op.py" "$W/mnt/pt$S/x" "$W/mnt/pt$S/y" "$W/mnt/pt$S" > "$SMOKE_LOGS/default-op.log" 2>&1
 cat "$SMOKE_LOGS/default-op.log"
 rm -f "$S/x" "$S/y"
+must 60 "tests/vm/root-parent.py" python "$REPO_ROOT/tests/vm/root-parent.py" "$W/mnt/pt" "$W/mnt/pt/private" > "$SMOKE_LOGS/root-parent.log" 2>&1
+cat "$SMOKE_LOGS/root-parent.log"
 stop_fs "$W/mnt/pt" "$PT" "$PTLOG"
 # spec: tests/vm/lib.sh cleanup_on_exit -- gate0b's mount points are this script's too, should the watchdog cut gate0b's
 #       own cleanup short
