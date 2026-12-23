@@ -12,7 +12,8 @@
 #   usage: takeover-scenario.sh VERSION PKG RECAULK_PKG [RECAULK_KPI_KEXT]
 #          VERSION is the run's version; PKG its macfuse-VERSION.pkg; RECAULK_PKG the pinned Recaulk release's pkg.
 #          RECAULK_KPI_KEXT, given only by hand, installs a RecaulkKPI.kext linked outside a release; the job never
-#          passes it, so the kext must come from the Recaulk release's pkg. Needs passwordless sudo.
+#          passes it, so the kext must come from the Recaulk release's pkg. Its CFBundleVersion must be at least the
+#          pinned release's, which macfuse.kext requests. Needs passwordless sudo.
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="${REPO_ROOT:-$(cd "$HERE/../.." && pwd)}"

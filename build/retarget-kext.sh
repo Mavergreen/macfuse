@@ -2,7 +2,8 @@
 # platform: host-agnostic
 # spec: tests/retarget-kext-test.sh -- retargets upstream's KernelExtension-12 kext for
 #       10.9 without relinking it: the x86_64 slice only (llvm-lipo), the vnode-op table rewritten by kext/macfuse.drydock
-#       (components/drydock/version, fetched by shipyard's fetch_drydock.sh), and an Info.plist edit. Reads and rewrites, never
+#       and then kext/macfuse-getattr.drydock (components/drydock/version, fetched by shipyard's fetch_drydock.sh), and an
+#       Info.plist edit. Reads and rewrites, never
 #       executes, upstream's binary.
 #   usage: retarget-kext.sh TBZ RECAULK_ROOT OUTDIR
 #          TBZ is upstream's macfuse-<UPSTREAM_VERSION>-debug.tbz. RECAULK_ROOT is an extracted Recaulk payload root, holding
@@ -10,7 +11,8 @@
 #          dev.mavergreen.recaulk.kpi (other Recaulk kexts beside it, such as its boot-time kernel fixes, are ignored). Writes OUTDIR/macfuse.kext (directories and
 #          the executable 755, Info.plist 644, no ._* files), replacing only that; on any error leaves an earlier one as it was.
 #          The plist keeps CFBundleIdentifier and CFBundleVersion, sets every com.apple.kpi.* in OSBundleLibraries to 13.0.0,
-#          drops com.apple.kpi.private, and adds the back-fill's CFBundleIdentifier at its OSBundleCompatibleVersion.
+#          drops com.apple.kpi.private, and adds the back-fill's CFBundleIdentifier at its CFBundleVersion: the getattr wrap
+#          links a symbol only that Recaulk or a newer one exports, and kextd refuses a back-fill older than the version named.
 set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="${REPO_ROOT:-$(cd "$HERE/.." && pwd)}"
@@ -24,7 +26,7 @@ die() { echo "retarget-kext: $*" >&2; exit 1; }
 KPI_VERSION=13.0.0
 [ -f "$TBZ" ] || die "no $TBZ"
 
-# spec: components/recaulk/version -- the back-fill's bundle id and compatible version are read from the pinned Recaulk's
+# spec: components/recaulk/version -- the back-fill's bundle id and version are read from the pinned Recaulk's
 #       payload, never typed here, so a Recaulk bump carries them
 #       The back-fill is chosen by its bundle id, which macfuse.kext links and tests/vm/lib.sh loads; Recaulk ships other
 #       kexts beside it (RecaulkKernelFixes.kext, from 20261124.1).
@@ -37,10 +39,13 @@ for k in "$RCROOT"/Library/Extensions/*.kext; do
   BF_PLIST="$k/Contents/Info.plist"
 done
 [ -n "$BF_PLIST" ] || die "$RCROOT/Library/Extensions holds no $BF_ID kext (Recaulk's back-fill)"
-BF_VER="$(plist_string "$BF_PLIST" OSBundleCompatibleVersion)" || die "$BF_PLIST has no OSBundleCompatibleVersion string"
+BF_VER="$(plist_string "$BF_PLIST" CFBundleVersion)" || die "$BF_PLIST has no CFBundleVersion string"
+BF_EXE="$(plist_string "$BF_PLIST" CFBundleExecutable)" || die "$BF_PLIST has no CFBundleExecutable string"
+BF_BIN="$(dirname "$BF_PLIST")/MacOS/$BF_EXE"
+[ -f "$BF_BIN" ] || die "the back-fill has no executable $BF_BIN"
 case "$BF_ID" in ''|*[!A-Za-z0-9.-]*) die "the back-fill's CFBundleIdentifier '$BF_ID' is not a bundle id" ;; esac
-case "$BF_VER" in ''|*[!0-9.]*) die "the back-fill's OSBundleCompatibleVersion '$BF_VER' is not a version" ;; esac
-echo "back-fill: $BF_ID, compatible version $BF_VER"
+case "$BF_VER" in ''|*[!0-9.]*) die "the back-fill's CFBundleVersion '$BF_VER' is not a version" ;; esac
+echo "back-fill: $BF_ID, version $BF_VER"
 
 . "$REPO_ROOT/build/msc.sh"
 BUILD="${MAVERICKS_BUILD_ROOT:-${TMPDIR:-/tmp}/mm-build}"
@@ -49,6 +54,10 @@ CL="$(sh "$SHIPYARD_SCRIPTS/fetch_clang22.sh" "$REPO_ROOT/components/clang22")" 
 DDP="$(sh "$SHIPYARD_SCRIPTS/fetch_drydock.sh" "$REPO_ROOT/components/drydock")" || die "no Drydock $(cat "$REPO_ROOT/components/drydock/version")"
 DD="$DDP/bin/drydock-macho-rewrite"
 [ -x "$DD" ] || die "$DDP has no bin/drydock-macho-rewrite"
+WRAPPER="$(awk '$1 == "vnodeop" && $2 == "wrap" { print $4 }' "$REPO_ROOT/kext/macfuse-getattr.drydock")"
+[ -n "$WRAPPER" ] || die "kext/macfuse-getattr.drydock wraps nothing"
+"$CL/bin/llvm-nm" -g --defined-only "$BF_BIN" | awk -v s="$WRAPPER" '$NF == s { f = 1 } END { exit !f }' ||
+  die "the back-fill $BF_ID $BF_VER does not export $WRAPPER; components/recaulk/version must name a Recaulk that does"
 
 W="$(mktemp -d "$BUILD/retarget-kext.XXXXXX")"
 N="$(mktemp -d "$OUTDIR/.macfuse.kext.XXXXXX")"
@@ -69,7 +78,9 @@ K="$N/macfuse.kext"
 mkdir -p "$K/Contents/MacOS"
 "$CL/bin/llvm-lipo" -thin x86_64 "$SRC/Contents/MacOS/$EXE" -output "$W/$EXE.x86_64"
 cat "$REPO_ROOT/kext/macfuse.drydock"
-"$DD" "$W/$EXE.x86_64" "$K/Contents/MacOS/$EXE" < "$REPO_ROOT/kext/macfuse.drydock"
+"$DD" "$W/$EXE.x86_64" "$W/$EXE.renamed" < "$REPO_ROOT/kext/macfuse.drydock"
+cat "$REPO_ROOT/kext/macfuse-getattr.drydock"
+"$DD" "$W/$EXE.renamed" "$K/Contents/MacOS/$EXE" < "$REPO_ROOT/kext/macfuse-getattr.drydock"
 "$DD" verify "$K/Contents/MacOS/$EXE"
 
 P="$K/Contents/Info.plist"

@@ -1,0 +1,1 @@
+Finder and other copy tools can copy onto the root of a macFUSE volume; before, they failed with error -50.

@@ -1,0 +1,2 @@
+arch x86_64
+vnodeop wrap _vnop_getattr_desc _recaulk_vnop_getattr_root_parentid
