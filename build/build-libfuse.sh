@@ -130,7 +130,7 @@ sed -e "s|@prefix@|$UPSTREAM_PREFIX|" -e "s|@VERSION@|$v3|" "$CFG/lib3/fuse3.pc.
 echo "== examples"
 # spec: tests/smoke-mavericks.sh -- built as a third-party file system would be, against the staged public headers and
 #       dylibs; libfuse 3's examples use plain struct stat, so FUSE_DARWIN_ENABLE_EXTENSIONS=0 (upstream's meson
-#       skips the examples on darwin); passthrough.c also needs example-compat.h (O_DIRECT, mkfifoat, mknodat)
+#       skips the examples on darwin); passthrough.c also needs example-compat.h (O_DIRECT)
 EXC="$BASE -O2 -g -Wall -Wno-unused-parameter -D_FILE_OFFSET_BITS=64 -D_REENTRANT"
 # shellcheck disable=SC2086
 "$CC" $EXC -I"$W/include/fuse" "$L2/example/hello.c" \
