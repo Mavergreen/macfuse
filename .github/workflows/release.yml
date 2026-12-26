@@ -295,11 +295,11 @@ jobs:
       artifact: macfuse
 
   retry:
-    needs: [build, publish]
-    if: always() && (needs.publish.result == 'failure' || (needs.publish.result == 'skipped' && needs.build.outputs.publish == 'yes'))
+    needs: [version-check, publish]
+    if: always() && (needs.publish.result == 'failure' || (needs.publish.result == 'skipped' && needs.version-check.outputs.publish == 'yes'))
     permissions: { contents: read, actions: write }
     uses: Mavergreen/shipyard/.github/workflows/retry-release.yml@v1
-    with: { version: "${{ needs.build.outputs.version }}", publish-result: "${{ needs.publish.result }}", publishing: "${{ needs.build.outputs.publish }}" }
+    with: { version: "${{ needs.version-check.outputs.tag }}", publish-result: "${{ needs.publish.result }}", publishing: "${{ needs.version-check.outputs.publish }}" }
 
   required:
     name: required (release)
